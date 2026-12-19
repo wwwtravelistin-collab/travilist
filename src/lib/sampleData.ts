@@ -16,7 +16,19 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   heroHeadline: 'Life is Short. Travel Deep.',
   heroSubheadline: 'Small group expeditions, handpicked stays, and soulful road journeys across the Himalayas, Northeast, and beyond.',
   defaultCurrency: '₹',
-  footerText: 'The Travelist designs experiential journeys for curious souls who crave untamed nature, rich storytelling, and genuine camaraderie on the road.'
+  footerText: 'The Travelist designs experiential journeys for curious souls who crave untamed nature, rich storytelling, and genuine camaraderie on the road.',
+  announcementText: '✨ 2026 Himalayan & Northeast Expedition Batches Now Open!',
+  announcementCtaText: 'Explore Dates →',
+  announcementTripSlug: '',
+  suggestionsEyebrow: 'Handpicked & Curated',
+  suggestionsTitle: 'Featured Expeditions',
+  suggestionsDescription: 'Road trips, high-altitude passes, and pristine rainforest trails crafted by seasoned travel captains.',
+  suggestedTripIds: [],
+  canonicalBaseUrl: '',
+  seoTitle: 'The Travelist | Domestic & International Tour Packages',
+  seoDescription: 'Discover exciting domestic and international tour packages with The Travelist. Explore group tours, customized holidays, destinations and travel experiences across India and around the world.',
+  seoKeywords: 'The Travelist, Travel Packages in India, Domestic Tour Packages, International Tour Packages, Group Tour Packages, Customized Holiday Packages, Affordable Tour Packages, Holiday Packages',
+  defaultNoIndex: false
 };
 
 export const INITIAL_BANNERS: Banner[] = [

@@ -44,7 +44,7 @@ export const DestinationsPage: React.FC<DestinationsPageProps> = ({ onSelectDest
                 <div className="relative aspect-[16/10] overflow-hidden bg-stone-950">
                   <img
                     src={dest.coverImage}
-                    alt={dest.name}
+                    alt={dest.imageAlt || `${dest.name} tour packages`}
                     className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700 brightness-90"
                     loading="lazy"
                   />

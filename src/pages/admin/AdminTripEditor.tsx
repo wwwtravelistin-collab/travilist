@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { Trip, ItineraryDay, PackageOption, TripFAQ, BookingStatus } from '../../types/travel';
 import { useTravel } from '../../context/TravelContext';
+import { generateTripSeo, resolveBaseUrl, slugifySeo } from '../../lib/seo';
 
 interface AdminTripEditorProps {
   trip?: Trip | null;
@@ -63,6 +64,17 @@ export const AdminTripEditor: React.FC<AdminTripEditorProps> = ({
   const [cancellationPolicy, setCancellationPolicy] = useState(trip?.cancellationPolicy || '');
   const [isDraft, setIsDraft] = useState(trip?.isDraft !== undefined ? trip.isDraft : false);
   const [isFeatured, setIsFeatured] = useState(trip?.isFeatured !== undefined ? trip.isFeatured : false);
+
+  // SEO states (auto-generated on save if left blank, manually editable here)
+  const [seoTitle, setSeoTitle] = useState(trip?.seoTitle || '');
+  const [metaDescription, setMetaDescription] = useState(trip?.metaDescription || '');
+  const [primaryKeyword, setPrimaryKeyword] = useState(trip?.primaryKeyword || '');
+  const [secondaryKeywordsText, setSecondaryKeywordsText] = useState(
+    Array.isArray(trip?.secondaryKeywords) ? trip.secondaryKeywords.join(', ') : ''
+  );
+  const [h1Heading, setH1Heading] = useState(trip?.h1Heading || '');
+  const [imageAlt, setImageAlt] = useState(trip?.imageAlt || '');
+  const [noIndex, setNoIndex] = useState(Boolean(trip?.noIndex));
 
   // Dynamic Array lists
   const [itinerary, setItinerary] = useState<ItineraryDay[]>(
@@ -110,13 +122,35 @@ export const AdminTripEditor: React.FC<AdminTripEditorProps> = ({
   const handleTitleChange = (val: string) => {
     setTitle(val);
     if (!isEditing || !slug) {
-      setSlug(
-        val
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, '-')
-          .replace(/(^-|-$)+/g, '')
-      );
+      setSlug(slugifySeo(val));
     }
+  };
+
+  const handleAutoGenerateSeo = () => {
+    const generated = generateTripSeo(
+      {
+        title,
+        slug,
+        destination,
+        category,
+        isInternational,
+        shortDescription,
+        description,
+        durationDays: Number(durationDays) || 0,
+        durationNights: Number(durationNights) || 0,
+        departurePoint,
+        routeStops,
+        pricePerPerson: Number(pricePerPerson) || 0
+      },
+      settings.brandName
+    );
+    if (!slug) setSlug(generated.slug);
+    setSeoTitle(generated.seoTitle);
+    setMetaDescription(generated.metaDescription);
+    setPrimaryKeyword(generated.primaryKeyword);
+    setSecondaryKeywordsText(generated.secondaryKeywords.join(', '));
+    setH1Heading(generated.h1Heading);
+    setImageAlt(generated.imageAlt);
   };
 
   // Itinerary helpers
@@ -278,7 +312,17 @@ export const AdminTripEditor: React.FC<AdminTripEditorProps> = ({
         cancellationPolicy: cancellationPolicy.trim(),
         faqs,
         isDraft,
-        isFeatured
+        isFeatured,
+        seoTitle: seoTitle.trim(),
+        metaDescription: metaDescription.trim(),
+        primaryKeyword: primaryKeyword.trim(),
+        secondaryKeywords: secondaryKeywordsText
+          .split(',')
+          .map((k) => k.trim())
+          .filter(Boolean),
+        h1Heading: h1Heading.trim(),
+        imageAlt: imageAlt.trim(),
+        noIndex
       });
 
       onSaved(savedId);
@@ -884,6 +928,163 @@ export const AdminTripEditor: React.FC<AdminTripEditorProps> = ({
                   ))}
                 </div>
               </div>
+            </div>
+          </div>
+
+          {/* Section 5.5: Dynamic SEO & Search Appearance */}
+          <div className="p-4 sm:p-5 rounded-2xl bg-stone-950/60 border border-stone-800 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-bold text-white">SEO & Search Appearance</h3>
+                <p className="text-[11px] text-stone-400">
+                  Leave blank to auto-generate from actual trip details on publish, or customize manually below.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleAutoGenerateSeo}
+                className="px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-semibold transition-colors"
+              >
+                Auto-Generate SEO
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-stone-300 font-medium">SEO Title</label>
+                  <span className="text-[10px] text-stone-500">{seoTitle.length}/65</span>
+                </div>
+                <input
+                  type="text"
+                  value={seoTitle}
+                  onChange={(e) => setSeoTitle(e.target.value)}
+                  placeholder="Auto-generated from trip title & duration"
+                  className="w-full bg-stone-800 border border-stone-700 rounded-xl px-3 py-2 text-stone-100 focus:outline-none focus:border-amber-400"
+                />
+              </div>
+
+              <div>
+                <label className="block text-stone-300 font-medium mb-1">H1 Heading</label>
+                <input
+                  type="text"
+                  value={h1Heading}
+                  onChange={(e) => setH1Heading(e.target.value)}
+                  placeholder={title || 'Defaults to trip title'}
+                  className="w-full bg-stone-800 border border-stone-700 rounded-xl px-3 py-2 text-stone-100 focus:outline-none focus:border-amber-400"
+                />
+              </div>
+            </div>
+
+            <div className="text-xs">
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-stone-300 font-medium">Meta Description</label>
+                <span className="text-[10px] text-stone-500">{metaDescription.length}/160</span>
+              </div>
+              <textarea
+                rows={2}
+                value={metaDescription}
+                onChange={(e) => setMetaDescription(e.target.value)}
+                placeholder="Auto-generated from actual trip summary, duration, and departure point"
+                className="w-full bg-stone-800 border border-stone-700 rounded-xl px-3 py-2 text-stone-100 focus:outline-none focus:border-amber-400"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div>
+                <label className="block text-stone-300 font-medium mb-1">Primary Keyword</label>
+                <input
+                  type="text"
+                  value={primaryKeyword}
+                  onChange={(e) => setPrimaryKeyword(e.target.value)}
+                  placeholder={destination ? `${destination} Tour Packages` : 'e.g. Kashmir Tour Packages'}
+                  className="w-full bg-stone-800 border border-stone-700 rounded-xl px-3 py-2 text-stone-100 focus:outline-none focus:border-amber-400"
+                />
+              </div>
+
+              <div>
+                <label className="block text-stone-300 font-medium mb-1">Cover Image ALT Text</label>
+                <input
+                  type="text"
+                  value={imageAlt}
+                  onChange={(e) => setImageAlt(e.target.value)}
+                  placeholder="Descriptive alt text for cover photo"
+                  className="w-full bg-stone-800 border border-stone-700 rounded-xl px-3 py-2 text-stone-100 focus:outline-none focus:border-amber-400"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div>
+                <label className="block text-stone-300 font-medium mb-1">Secondary Keywords (comma-separated)</label>
+                <input
+                  type="text"
+                  value={secondaryKeywordsText}
+                  onChange={(e) => setSecondaryKeywordsText(e.target.value)}
+                  placeholder="Group Tour, Domestic Tour Package, Road Trip"
+                  className="w-full bg-stone-800 border border-stone-700 rounded-xl px-3 py-2 text-stone-100 focus:outline-none focus:border-amber-400"
+                />
+              </div>
+
+              <div className="flex items-end pb-1.5">
+                <label className="flex items-center gap-2 cursor-pointer text-xs text-stone-300">
+                  <input
+                    type="checkbox"
+                    checked={noIndex}
+                    onChange={(e) => setNoIndex(e.target.checked)}
+                    className="w-4 h-4 accent-amber-500 rounded"
+                  />
+                  <span>Prevent search engines from indexing (noindex)</span>
+                </label>
+              </div>
+            </div>
+
+            {/* Live Google Search Preview */}
+            <div className="bg-white rounded-xl p-3.5 text-left space-y-1 border border-stone-700">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-stone-500 block">
+                Google Search Preview
+              </span>
+              <p className="text-[11px] text-emerald-700 truncate">
+                {`${resolveBaseUrl(settings.canonicalBaseUrl) || window.location.origin}/trips/${slugifySeo(slug || title || 'your-trip-slug')}`}
+              </p>
+              <p className="text-sm font-medium text-blue-700 truncate">
+                {seoTitle ||
+                  generateTripSeo(
+                    {
+                      title,
+                      slug,
+                      destination,
+                      category,
+                      isInternational,
+                      shortDescription,
+                      description,
+                      durationDays: Number(durationDays) || 0,
+                      durationNights: Number(durationNights) || 0,
+                      departurePoint,
+                      pricePerPerson: Number(pricePerPerson) || 0
+                    },
+                    settings.brandName
+                  ).seoTitle}
+              </p>
+              <p className="text-xs text-stone-600 line-clamp-2">
+                {metaDescription ||
+                  generateTripSeo(
+                    {
+                      title,
+                      slug,
+                      destination,
+                      category,
+                      isInternational,
+                      shortDescription,
+                      description,
+                      durationDays: Number(durationDays) || 0,
+                      durationNights: Number(durationNights) || 0,
+                      departurePoint,
+                      pricePerPerson: Number(pricePerPerson) || 0
+                    },
+                    settings.brandName
+                  ).metaDescription}
+              </p>
             </div>
           </div>
 

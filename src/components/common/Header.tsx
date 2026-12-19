@@ -37,12 +37,18 @@ export const Header: React.FC<HeaderProps> = ({ currentPath, navigate, showAdmin
     <header className="sticky top-0 z-40 bg-stone-950/85 backdrop-blur-md border-b border-stone-800/80 transition-all">
       {/* Top micro banner */}
       <div className="bg-gradient-to-r from-amber-600 via-emerald-600 to-amber-700 text-stone-950 text-xs py-1 px-4 font-semibold text-center flex items-center justify-center gap-2">
-        <span>✨ 2026 Himalayan & Northeast Expedition Batches Now Open!</span>
+        <span>
+          {settings.announcementText || '✨ 2026 Himalayan & Northeast Expedition Batches Now Open!'}
+        </span>
         <button
-          onClick={() => handleNav('/explore')}
+          onClick={() =>
+            handleNav(
+              settings.announcementTripSlug ? `/trips/${settings.announcementTripSlug}` : '/explore'
+            )
+          }
           className="underline hover:opacity-80 font-bold hidden sm:inline"
         >
-          Explore Dates &rarr;
+          {settings.announcementCtaText || 'Explore Dates →'}
         </button>
       </div>
 

@@ -131,7 +131,7 @@ export const TripDetailsPage: React.FC<TripDetailsPageProps> = ({
           </div>
 
           <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-bold text-white tracking-tight leading-tight">
-            {trip.title}
+            {trip.h1Heading || trip.title}
           </h1>
 
           <p className="text-stone-300 text-sm sm:text-base max-w-3xl leading-relaxed">
@@ -145,7 +145,7 @@ export const TripDetailsPage: React.FC<TripDetailsPageProps> = ({
           <div className="relative aspect-[16/9] sm:aspect-[21/9] rounded-2xl overflow-hidden bg-stone-900 border border-stone-800 group shadow-2xl">
             <img
               src={allImages[activeGalleryIndex] || trip.coverImage}
-              alt={trip.title}
+              alt={trip.imageAlt || `${trip.title} - ${trip.destination} tour package`}
               className="w-full h-full object-cover object-center transition-all duration-500"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-stone-950/80 via-transparent to-transparent pointer-events-none" />

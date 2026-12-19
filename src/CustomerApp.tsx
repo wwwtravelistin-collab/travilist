@@ -12,6 +12,17 @@ import { AboutPage } from './pages/AboutPage';
 import { ContactPage } from './pages/ContactPage';
 import { PolicyPage } from './pages/PolicyPage';
 import { Trip } from './types/travel';
+import {
+  DEFAULT_HOME_SEO_TITLE,
+  DEFAULT_HOME_SEO_DESCRIPTION,
+  DEFAULT_HOME_KEYWORDS,
+  applyDocumentSeo,
+  buildBreadcrumbSchema,
+  buildOrganizationAndAgencySchemas,
+  buildTouristTripSchema,
+  generateTripSeo,
+  resolveBaseUrl
+} from './lib/seo';
 
 export const CustomerApp: React.FC = () => {
   const { trips, getTripBySlug, settings } = useTravel();
@@ -37,35 +48,201 @@ export const CustomerApp: React.FC = () => {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  // Sync document title and handle trip slug lookup
+  // Sync dynamic SEO metadata, canonical URL, Open Graph, and JSON-LD structured data
   useEffect(() => {
+    const brand = settings.brandName || 'The Travelist';
+    const baseUrl = resolveBaseUrl(settings.canonicalBaseUrl);
+    const globalNoIndex = Boolean(settings.defaultNoIndex);
+    const homeKeywords = settings.seoKeywords
+      ? settings.seoKeywords.split(',').map((k) => k.trim()).filter(Boolean)
+      : DEFAULT_HOME_KEYWORDS;
+    const defaultImage =
+      settings.logoUrl && /^https?:\/\//i.test(settings.logoUrl) ? settings.logoUrl : undefined;
+
     if (currentPath.startsWith('/trips/')) {
-      const slug = currentPath.replace('/trips/', '');
+      const slug = currentPath.replace('/trips/', '').replace(/\/+$/, '');
       const found = getTripBySlug(slug);
       if (found) {
         setSelectedTrip(found);
-        document.title = `${found.title} | ${settings.brandName || 'The Travelist'}`;
+        const autoSeo = generateTripSeo(found, brand);
+        const tripKeywords = [
+          found.primaryKeyword || autoSeo.primaryKeyword,
+          ...(Array.isArray(found.secondaryKeywords) && found.secondaryKeywords.length > 0
+            ? found.secondaryKeywords
+            : autoSeo.secondaryKeywords)
+        ];
+
+        applyDocumentSeo({
+          title: found.seoTitle || autoSeo.seoTitle,
+          description: found.metaDescription || autoSeo.metaDescription,
+          canonicalPath: `/trips/${found.slug}`,
+          keywords: tripKeywords,
+          image: found.coverImage || defaultImage,
+          ogType: 'article',
+          noIndex: globalNoIndex || Boolean(found.isDraft) || Boolean(found.noIndex),
+          siteBaseUrl: settings.canonicalBaseUrl,
+          brandName: brand,
+          structuredData: [
+            buildTouristTripSchema(baseUrl, found, settings),
+            buildBreadcrumbSchema(baseUrl, [
+              { name: 'Home', path: '/' },
+              { name: 'Explore Trips', path: '/explore' },
+              { name: found.title, path: `/trips/${found.slug}` }
+            ])
+          ]
+        });
+      } else {
+        setSelectedTrip(null);
+        applyDocumentSeo({
+          title: `Trip Not Found | ${brand}`,
+          description: DEFAULT_HOME_SEO_DESCRIPTION,
+          canonicalPath: currentPath,
+          noIndex: true,
+          siteBaseUrl: settings.canonicalBaseUrl,
+          brandName: brand
+        });
       }
     } else if (currentPath === '/') {
-      document.title = `${settings.brandName || 'The Travelist'} | Curated Expeditions & Road Trips`;
+      applyDocumentSeo({
+        title: settings.seoTitle || DEFAULT_HOME_SEO_TITLE,
+        description: settings.seoDescription || DEFAULT_HOME_SEO_DESCRIPTION,
+        canonicalPath: '/',
+        keywords: homeKeywords,
+        image: defaultImage,
+        noIndex: globalNoIndex,
+        siteBaseUrl: settings.canonicalBaseUrl,
+        brandName: brand,
+        structuredData: buildOrganizationAndAgencySchemas(baseUrl, settings)
+      });
     } else if (currentPath === '/explore') {
-      document.title = `Explore All Journeys | ${settings.brandName || 'The Travelist'}`;
+      const destFilter = currentParams.get('destination');
+      applyDocumentSeo({
+        title: destFilter
+          ? `${destFilter} Tour Packages | ${brand}`
+          : `Explore Domestic & International Tour Packages | ${brand}`,
+        description: destFilter
+          ? `Explore curated ${destFilter} group tours and customized holiday packages with ${brand}.`
+          : `Browse all domestic and international group tours, road trips, and customized holiday packages curated by ${brand}.`,
+        canonicalPath: '/explore',
+        keywords: destFilter ? [`${destFilter} Tour Packages`, ...homeKeywords] : homeKeywords,
+        image: defaultImage,
+        noIndex: globalNoIndex || Boolean(currentParams.toString()),
+        siteBaseUrl: settings.canonicalBaseUrl,
+        brandName: brand,
+        structuredData: [
+          buildBreadcrumbSchema(baseUrl, [
+            { name: 'Home', path: '/' },
+            { name: 'Explore Trips', path: '/explore' }
+          ])
+        ]
+      });
     } else if (currentPath === '/upcoming') {
-      document.title = `Upcoming Departures Calendar | ${settings.brandName || 'The Travelist'}`;
+      applyDocumentSeo({
+        title: `Upcoming Group Tour Departures | ${brand}`,
+        description: `Check upcoming group tour batch dates across India and international destinations with ${brand}.`,
+        canonicalPath: '/upcoming',
+        keywords: ['Upcoming Group Tours', ...homeKeywords],
+        image: defaultImage,
+        noIndex: globalNoIndex,
+        siteBaseUrl: settings.canonicalBaseUrl,
+        brandName: brand,
+        structuredData: [
+          buildBreadcrumbSchema(baseUrl, [
+            { name: 'Home', path: '/' },
+            { name: 'Upcoming Departures', path: '/upcoming' }
+          ])
+        ]
+      });
     } else if (currentPath === '/destinations') {
-      document.title = `Destinations | ${settings.brandName || 'The Travelist'}`;
+      applyDocumentSeo({
+        title: `Destinations | Domestic & International Tours | ${brand}`,
+        description: `Explore top domestic and international travel destinations with ${brand}—from Kashmir, Manali, Goa and Kerala to Dubai, Thailand, Bali and Vietnam.`,
+        canonicalPath: '/destinations',
+        keywords: ['Tour Destinations', 'Domestic Tour Packages', 'International Tour Packages', ...homeKeywords],
+        image: defaultImage,
+        noIndex: globalNoIndex,
+        siteBaseUrl: settings.canonicalBaseUrl,
+        brandName: brand,
+        structuredData: [
+          buildBreadcrumbSchema(baseUrl, [
+            { name: 'Home', path: '/' },
+            { name: 'Destinations', path: '/destinations' }
+          ])
+        ]
+      });
     } else if (currentPath === '/about') {
-      document.title = `About Us | ${settings.brandName || 'The Travelist'}`;
+      applyDocumentSeo({
+        title: `About ${brand} | Group & Customized Travel Experts`,
+        description: `Learn the story behind ${brand} and how we design memorable domestic and international group tours and customized holiday packages.`,
+        canonicalPath: '/about',
+        keywords: homeKeywords,
+        image: defaultImage,
+        noIndex: globalNoIndex,
+        siteBaseUrl: settings.canonicalBaseUrl,
+        brandName: brand,
+        structuredData: [
+          ...buildOrganizationAndAgencySchemas(baseUrl, settings),
+          buildBreadcrumbSchema(baseUrl, [
+            { name: 'Home', path: '/' },
+            { name: 'About Us', path: '/about' }
+          ])
+        ]
+      });
     } else if (currentPath === '/contact') {
-      document.title = `Contact Us | ${settings.brandName || 'The Travelist'}`;
+      applyDocumentSeo({
+        title: `Contact ${brand} | Plan Your Tour Package`,
+        description: `Get in touch with ${brand} for domestic and international group tours, customized holiday packages, and trip bookings.`,
+        canonicalPath: '/contact',
+        keywords: homeKeywords,
+        image: defaultImage,
+        noIndex: globalNoIndex,
+        siteBaseUrl: settings.canonicalBaseUrl,
+        brandName: brand,
+        structuredData: [
+          buildBreadcrumbSchema(baseUrl, [
+            { name: 'Home', path: '/' },
+            { name: 'Contact', path: '/contact' }
+          ])
+        ]
+      });
     } else if (currentPath === '/privacy') {
-      document.title = `Privacy Policy | ${settings.brandName || 'The Travelist'}`;
+      applyDocumentSeo({
+        title: `Privacy Policy | ${brand}`,
+        description: `Read the privacy policy for ${brand}.`,
+        canonicalPath: '/privacy',
+        noIndex: globalNoIndex,
+        siteBaseUrl: settings.canonicalBaseUrl,
+        brandName: brand
+      });
     } else if (currentPath === '/terms') {
-      document.title = `Terms & Conditions | ${settings.brandName || 'The Travelist'}`;
+      applyDocumentSeo({
+        title: `Terms & Conditions | ${brand}`,
+        description: `Read the booking terms and conditions for ${brand}.`,
+        canonicalPath: '/terms',
+        noIndex: globalNoIndex,
+        siteBaseUrl: settings.canonicalBaseUrl,
+        brandName: brand
+      });
     } else if (currentPath === '/cancellation-policy') {
-      document.title = `Cancellation Policy | ${settings.brandName || 'The Travelist'}`;
+      applyDocumentSeo({
+        title: `Cancellation Policy | ${brand}`,
+        description: `Read the trip cancellation and refund policy for ${brand}.`,
+        canonicalPath: '/cancellation-policy',
+        noIndex: globalNoIndex,
+        siteBaseUrl: settings.canonicalBaseUrl,
+        brandName: brand
+      });
+    } else {
+      applyDocumentSeo({
+        title: settings.seoTitle || DEFAULT_HOME_SEO_TITLE,
+        description: settings.seoDescription || DEFAULT_HOME_SEO_DESCRIPTION,
+        canonicalPath: currentPath,
+        noIndex: true,
+        siteBaseUrl: settings.canonicalBaseUrl,
+        brandName: brand
+      });
     }
-  }, [currentPath, trips, settings.brandName]);
+  }, [currentPath, currentParams, trips, settings]);
 
   const navigate = (path: string) => {
     const [pathPart, queryPart] = path.split('?');

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from './context/AuthContext';
 import { useTravel } from './context/TravelContext';
 import { AdminDashboard } from './pages/admin/AdminDashboard';
@@ -7,11 +7,23 @@ import { TripDetailsPage } from './pages/TripDetailsPage';
 import { Logo } from './components/common/Logo';
 import { Trip } from './types/travel';
 import { X, ExternalLink } from 'lucide-react';
+import { applyDocumentSeo } from './lib/seo';
 
 export const AdminApp: React.FC = () => {
   const { user, isAdmin, loading: authLoading } = useAuth();
   const { settings } = useTravel();
   const [previewTrip, setPreviewTrip] = useState<Trip | null>(null);
+
+  useEffect(() => {
+    applyDocumentSeo({
+      title: `Admin CMS | ${settings.brandName || 'The Travelist'}`,
+      description: 'Private administration portal.',
+      canonicalPath: '/admin',
+      noIndex: true,
+      siteBaseUrl: settings.canonicalBaseUrl,
+      brandName: settings.brandName || 'The Travelist'
+    });
+  }, [settings.brandName, settings.canonicalBaseUrl]);
 
   // Customer website URL - fallback to root or environment variable
   const customerSiteUrl = (import.meta.env.VITE_CUSTOMER_SITE_URL as string) || '/';

@@ -36,6 +36,12 @@ import {
   DEFAULT_WHATSAPP_MESSAGE
 } from '../../lib/whatsapp';
 import { Logo, THE_TRAVELIST_LOGO_URL } from '../../components/common/Logo';
+import {
+  DEFAULT_HOME_SEO_TITLE,
+  DEFAULT_HOME_SEO_DESCRIPTION,
+  DEFAULT_HOME_KEYWORDS,
+  resolveBaseUrl
+} from '../../lib/seo';
 
 interface AdminDashboardProps {
   onBackToWebsite: () => void;
@@ -121,6 +127,37 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [heroHeadline, setHeroHeadline] = useState(settings.heroHeadline || '');
   const [defaultCurrency, setDefaultCurrency] = useState(settings.defaultCurrency || '₹');
   const [footerText, setFooterText] = useState(settings.footerText || '');
+  const [announcementText, setAnnouncementText] = useState(
+    settings.announcementText || '✨ 2026 Himalayan & Northeast Expedition Batches Now Open!'
+  );
+  const [announcementCtaText, setAnnouncementCtaText] = useState(
+    settings.announcementCtaText || 'Explore Dates →'
+  );
+  const [announcementTripSlug, setAnnouncementTripSlug] = useState(
+    settings.announcementTripSlug || ''
+  );
+  const [suggestionsEyebrow, setSuggestionsEyebrow] = useState(
+    settings.suggestionsEyebrow || 'Handpicked & Curated'
+  );
+  const [suggestionsTitle, setSuggestionsTitle] = useState(
+    settings.suggestionsTitle || 'Featured Expeditions'
+  );
+  const [suggestionsDescription, setSuggestionsDescription] = useState(
+    settings.suggestionsDescription ||
+      'Road trips, high-altitude passes, and pristine rainforest trails crafted by seasoned travel captains.'
+  );
+  const [suggestedTripIds, setSuggestedTripIds] = useState<string[]>(
+    Array.isArray(settings.suggestedTripIds) ? settings.suggestedTripIds : []
+  );
+  const [canonicalBaseUrl, setCanonicalBaseUrl] = useState(settings.canonicalBaseUrl || '');
+  const [seoTitle, setSeoTitle] = useState(settings.seoTitle || DEFAULT_HOME_SEO_TITLE);
+  const [seoDescription, setSeoDescription] = useState(
+    settings.seoDescription || DEFAULT_HOME_SEO_DESCRIPTION
+  );
+  const [seoKeywords, setSeoKeywords] = useState(
+    settings.seoKeywords || DEFAULT_HOME_KEYWORDS.join(', ')
+  );
+  const [defaultNoIndex, setDefaultNoIndex] = useState(Boolean(settings.defaultNoIndex));
   const [settingsSuccess, setSettingsSuccess] = useState(false);
   const [contactSuccess, setContactSuccess] = useState(false);
 
@@ -140,6 +177,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     if (settings.defaultCurrency) setDefaultCurrency(settings.defaultCurrency);
     if (settings.footerText) setFooterText(settings.footerText);
     if (settings.logoUrl) setLogoUrl(settings.logoUrl);
+    if (settings.announcementText !== undefined) setAnnouncementText(settings.announcementText);
+    if (settings.announcementCtaText !== undefined) setAnnouncementCtaText(settings.announcementCtaText);
+    if (settings.announcementTripSlug !== undefined) setAnnouncementTripSlug(settings.announcementTripSlug);
+    if (settings.suggestionsEyebrow !== undefined) setSuggestionsEyebrow(settings.suggestionsEyebrow);
+    if (settings.suggestionsTitle !== undefined) setSuggestionsTitle(settings.suggestionsTitle);
+    if (settings.suggestionsDescription !== undefined) setSuggestionsDescription(settings.suggestionsDescription);
+    if (Array.isArray(settings.suggestedTripIds)) setSuggestedTripIds(settings.suggestedTripIds);
+    if (settings.canonicalBaseUrl !== undefined) setCanonicalBaseUrl(settings.canonicalBaseUrl);
+    if (settings.seoTitle !== undefined) setSeoTitle(settings.seoTitle);
+    if (settings.seoDescription !== undefined) setSeoDescription(settings.seoDescription);
+    if (settings.seoKeywords !== undefined) setSeoKeywords(settings.seoKeywords);
+    if (settings.defaultNoIndex !== undefined) setDefaultNoIndex(Boolean(settings.defaultNoIndex));
   }, [settings]);
 
   // Stats calculation
@@ -218,6 +267,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setTimeout(() => setContactSuccess(false), 4000);
   };
 
+  const toggleSuggestedTrip = (tripId: string) => {
+    setSuggestedTripIds((prev) =>
+      prev.includes(tripId) ? prev.filter((id) => id !== tripId) : [...prev, tripId]
+    );
+  };
+
   // Save Settings
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -232,7 +287,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       instagramHandle,
       heroHeadline,
       defaultCurrency,
-      footerText
+      footerText,
+      announcementText,
+      announcementCtaText,
+      announcementTripSlug,
+      suggestionsEyebrow,
+      suggestionsTitle,
+      suggestionsDescription,
+      suggestedTripIds,
+      canonicalBaseUrl: canonicalBaseUrl.trim().replace(/\/+$/, ''),
+      seoTitle: seoTitle.trim(),
+      seoDescription: seoDescription.trim(),
+      seoKeywords: seoKeywords.trim(),
+      defaultNoIndex
     });
     setSettingsSuccess(true);
     setTimeout(() => setSettingsSuccess(false), 3000);
@@ -1378,6 +1445,266 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 />
               </div>
 
+              {/* Trip Suggestions & Top Announcement Banner Controls */}
+              <div className="pt-5 border-t border-stone-800 space-y-5">
+                <div>
+                  <h2 className="font-serif text-xl font-bold text-white flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-amber-400" />
+                    <span>Trip Suggestions & Top Banner</span>
+                  </h2>
+                  <p className="text-xs text-stone-400 mt-0.5">
+                    Customize the top header announcement text, edit the Trip Suggestions heading/title/description, and choose which trips are featured live.
+                  </p>
+                </div>
+
+                {/* Top Header Micro Banner */}
+                <div className="bg-stone-950/60 border border-stone-800 rounded-2xl p-4 space-y-3">
+                  <span className="text-[11px] uppercase tracking-wider font-semibold text-amber-400 block">
+                    Top Announcement Banner Message
+                  </span>
+                  <div>
+                    <label className="block text-xs font-medium text-stone-300 mb-1">Banner Message</label>
+                    <input
+                      type="text"
+                      value={announcementText}
+                      onChange={(e) => setAnnouncementText(e.target.value)}
+                      placeholder="✨ 2026 Himalayan & Northeast Expedition Batches Now Open!"
+                      className="w-full bg-stone-800 border border-stone-700 rounded-xl px-3.5 py-2 text-sm text-stone-100 focus:outline-none focus:border-amber-400"
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-medium text-stone-300 mb-1">Banner Link Text</label>
+                      <input
+                        type="text"
+                        value={announcementCtaText}
+                        onChange={(e) => setAnnouncementCtaText(e.target.value)}
+                        placeholder="Explore Dates →"
+                        className="w-full bg-stone-800 border border-stone-700 rounded-xl px-3.5 py-2 text-sm text-stone-100 focus:outline-none focus:border-amber-400"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-stone-300 mb-1">Link To Trip (Optional)</label>
+                      <select
+                        value={announcementTripSlug}
+                        onChange={(e) => setAnnouncementTripSlug(e.target.value)}
+                        className="w-full bg-stone-800 border border-stone-700 rounded-xl px-3.5 py-2 text-sm text-stone-100 focus:outline-none focus:border-amber-400"
+                      >
+                        <option value="">All Trips (/explore)</option>
+                        {publishedTrips.map((trip) => (
+                          <option key={trip.id} value={trip.slug}>
+                            {trip.title}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Trip Suggestions Copy */}
+                <div className="bg-stone-950/60 border border-stone-800 rounded-2xl p-4 space-y-3">
+                  <span className="text-[11px] uppercase tracking-wider font-semibold text-amber-400 block">
+                    Trip Suggestions Section Text
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-medium text-stone-300 mb-1">Section Heading Label</label>
+                      <input
+                        type="text"
+                        value={suggestionsEyebrow}
+                        onChange={(e) => setSuggestionsEyebrow(e.target.value)}
+                        placeholder="Handpicked & Curated"
+                        className="w-full bg-stone-800 border border-stone-700 rounded-xl px-3.5 py-2 text-sm text-stone-100 focus:outline-none focus:border-amber-400"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-stone-300 mb-1">Section Title</label>
+                      <input
+                        type="text"
+                        value={suggestionsTitle}
+                        onChange={(e) => setSuggestionsTitle(e.target.value)}
+                        placeholder="Featured Expeditions"
+                        className="w-full bg-stone-800 border border-stone-700 rounded-xl px-3.5 py-2 text-sm text-stone-100 focus:outline-none focus:border-amber-400"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-stone-300 mb-1">Section Description</label>
+                    <textarea
+                      rows={2}
+                      value={suggestionsDescription}
+                      onChange={(e) => setSuggestionsDescription(e.target.value)}
+                      placeholder="Road trips, high-altitude passes, and pristine rainforest trails crafted by seasoned travel captains."
+                      className="w-full bg-stone-800 border border-stone-700 rounded-xl px-3.5 py-2 text-sm text-stone-100 focus:outline-none focus:border-amber-400"
+                    />
+                  </div>
+                </div>
+
+                {/* Suggested Trips Selector */}
+                <div className="bg-stone-950/60 border border-stone-800 rounded-2xl p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <span className="text-[11px] uppercase tracking-wider font-semibold text-amber-400 block">
+                        Select Suggested / Featured Trips ({suggestedTripIds.length} Selected)
+                      </span>
+                      <p className="text-[11px] text-stone-400 mt-0.5">
+                        Leave all unchecked to automatically show trips marked as Featured.
+                      </p>
+                    </div>
+                    {suggestedTripIds.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setSuggestedTripIds([])}
+                        className="text-[11px] text-stone-400 hover:text-amber-400 underline shrink-0"
+                      >
+                        Clear Selection
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-72 overflow-y-auto pr-1">
+                    {publishedTrips.map((trip) => {
+                      const isSelected = suggestedTripIds.includes(trip.id);
+                      return (
+                        <label
+                          key={trip.id}
+                          className={`flex items-center gap-3 p-2.5 rounded-xl border cursor-pointer transition-all ${
+                            isSelected
+                              ? 'bg-amber-500/10 border-amber-500/60 text-white'
+                              : 'bg-stone-900 border-stone-800 text-stone-300 hover:border-stone-700'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={() => toggleSuggestedTrip(trip.id)}
+                            className="accent-amber-500 w-4 h-4 shrink-0"
+                          />
+                          <img
+                            src={trip.coverImage}
+                            alt={trip.title}
+                            className="w-10 h-10 rounded-lg object-cover shrink-0 border border-stone-700"
+                          />
+                          <div className="min-w-0">
+                            <span className="text-xs font-semibold block truncate">{trip.title}</span>
+                            <span className="text-[10px] text-stone-400 block truncate">
+                              {trip.destination} • {trip.durationDays}D/{trip.durationNights}N
+                            </span>
+                          </div>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              {/* Domain-Independent SEO & Search Console Settings */}
+              <div className="pt-5 border-t border-stone-800 space-y-4">
+                <div>
+                  <h2 className="font-serif text-xl font-bold text-white">SEO & Domain Configuration</h2>
+                  <p className="text-xs text-stone-400 mt-0.5">
+                    Leave Canonical Site Base URL blank to auto-detect the current deployed domain. Set it once after connecting your final custom domain.
+                  </p>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-stone-300 mb-1">
+                    Canonical Production Base URL (Optional)
+                  </label>
+                  <input
+                    type="url"
+                    value={canonicalBaseUrl}
+                    onChange={(e) => setCanonicalBaseUrl(e.target.value)}
+                    placeholder="Auto-detected from current deployment origin"
+                    className="w-full bg-stone-800 border border-stone-700 rounded-xl px-3.5 py-2 text-xs text-stone-100 font-mono focus:outline-none focus:border-amber-400"
+                  />
+                  <div className="flex flex-wrap gap-3 mt-1.5 text-[11px] text-stone-400">
+                    <a
+                      href="/sitemap.xml"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-amber-400 hover:underline inline-flex items-center gap-1"
+                    >
+                      <ExternalLink className="w-3 h-3" />
+                      <span>View Dynamic Sitemap</span>
+                    </a>
+                    <a
+                      href="/robots.txt"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-amber-400 hover:underline inline-flex items-center gap-1"
+                    >
+                      <ExternalLink className="w-3 h-3" />
+                      <span>View robots.txt</span>
+                    </a>
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-xs font-medium text-stone-300">Homepage SEO Title</label>
+                    <span className="text-[10px] text-stone-500">{seoTitle.length}/65</span>
+                  </div>
+                  <input
+                    type="text"
+                    value={seoTitle}
+                    onChange={(e) => setSeoTitle(e.target.value)}
+                    className="w-full bg-stone-800 border border-stone-700 rounded-xl px-3.5 py-2 text-sm text-stone-100 focus:outline-none focus:border-amber-400"
+                  />
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-xs font-medium text-stone-300">Homepage Meta Description</label>
+                    <span className="text-[10px] text-stone-500">{seoDescription.length}/160</span>
+                  </div>
+                  <textarea
+                    rows={2}
+                    value={seoDescription}
+                    onChange={(e) => setSeoDescription(e.target.value)}
+                    className="w-full bg-stone-800 border border-stone-700 rounded-xl px-3.5 py-2 text-sm text-stone-100 focus:outline-none focus:border-amber-400"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-stone-300 mb-1">
+                    Homepage Keywords (comma-separated)
+                  </label>
+                  <input
+                    type="text"
+                    value={seoKeywords}
+                    onChange={(e) => setSeoKeywords(e.target.value)}
+                    className="w-full bg-stone-800 border border-stone-700 rounded-xl px-3.5 py-2 text-xs text-stone-100 focus:outline-none focus:border-amber-400"
+                  />
+                </div>
+
+                <label className="flex items-center gap-2 cursor-pointer text-xs text-stone-300">
+                  <input
+                    type="checkbox"
+                    checked={defaultNoIndex}
+                    onChange={(e) => setDefaultNoIndex(e.target.checked)}
+                    className="w-4 h-4 accent-amber-500 rounded"
+                  />
+                  <span>Temporarily hide entire site from search engines (noindex, useful for staging)</span>
+                </label>
+
+                {/* Live Homepage Google Preview */}
+                <div className="bg-white rounded-xl p-3.5 text-left space-y-1 border border-stone-700">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-stone-500 block">
+                    Google Search Preview (Homepage)
+                  </span>
+                  <p className="text-[11px] text-emerald-700 truncate">
+                    {`${resolveBaseUrl(canonicalBaseUrl) || window.location.origin}/`}
+                  </p>
+                  <p className="text-sm font-medium text-blue-700 truncate">
+                    {seoTitle || DEFAULT_HOME_SEO_TITLE}
+                  </p>
+                  <p className="text-xs text-stone-600 line-clamp-2">
+                    {seoDescription || DEFAULT_HOME_SEO_DESCRIPTION}
+                  </p>
+                </div>
+              </div>
+
               <div className="pt-4 border-t border-stone-800 flex items-center justify-between">
                 <button
                   type="submit"
@@ -1586,6 +1913,48 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   onChange={(e) => setEditingDestination({ ...editingDestination, description: e.target.value })}
                   className="w-full bg-stone-800 border border-stone-700 rounded-xl px-3 py-2 text-white"
                 />
+              </div>
+              <div className="pt-2 border-t border-stone-800 space-y-2">
+                <span className="text-[10px] uppercase tracking-wider font-semibold text-amber-400 block">
+                  Destination SEO (Optional)
+                </span>
+                <input
+                  type="text"
+                  placeholder="SEO Title (auto-generated if blank)"
+                  value={editingDestination.seoTitle || ''}
+                  onChange={(e) => setEditingDestination({ ...editingDestination, seoTitle: e.target.value })}
+                  className="w-full bg-stone-800 border border-stone-700 rounded-xl px-3 py-2 text-white"
+                />
+                <textarea
+                  rows={2}
+                  placeholder="Meta Description (auto-generated if blank)"
+                  value={editingDestination.metaDescription || ''}
+                  onChange={(e) => setEditingDestination({ ...editingDestination, metaDescription: e.target.value })}
+                  className="w-full bg-stone-800 border border-stone-700 rounded-xl px-3 py-2 text-white"
+                />
+                <input
+                  type="text"
+                  placeholder="Primary Keyword (e.g. Kashmir Tour Packages)"
+                  value={editingDestination.primaryKeyword || ''}
+                  onChange={(e) => setEditingDestination({ ...editingDestination, primaryKeyword: e.target.value })}
+                  className="w-full bg-stone-800 border border-stone-700 rounded-xl px-3 py-2 text-white"
+                />
+                <input
+                  type="text"
+                  placeholder="Cover Image ALT Text"
+                  value={editingDestination.imageAlt || ''}
+                  onChange={(e) => setEditingDestination({ ...editingDestination, imageAlt: e.target.value })}
+                  className="w-full bg-stone-800 border border-stone-700 rounded-xl px-3 py-2 text-white"
+                />
+                <label className="flex items-center gap-2 cursor-pointer text-stone-300">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(editingDestination.noIndex)}
+                    onChange={(e) => setEditingDestination({ ...editingDestination, noIndex: e.target.checked })}
+                    className="accent-amber-500"
+                  />
+                  <span>Exclude from search indexing (noindex)</span>
+                </label>
               </div>
             </div>
             <div className="flex items-center justify-end gap-3 pt-3 border-t border-stone-800">

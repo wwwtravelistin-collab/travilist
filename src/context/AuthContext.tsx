@@ -53,6 +53,18 @@ function isAuthorizedAdminUser(currentUser: User | null): boolean {
   );
 }
 
+function unauthorizedAccountMessage(currentUser: User): string {
+  const email = currentUser.email?.toLowerCase().trim() || 'this account';
+  if (email === AUTHORIZED_ADMIN_EMAIL.toLowerCase().trim() && !currentUser.emailVerified) {
+    return `Please verify ${AUTHORIZED_ADMIN_EMAIL} before signing in, or sign in directly with Google.`;
+  }
+  return `Access denied for "${email}". Only ${AUTHORIZED_ADMIN_EMAIL} is authorized to access the Admin Panel.`;
+}
+
+function isAuthorizedAdminEmail(email: string): boolean {
+  return email.toLowerCase().trim() === AUTHORIZED_ADMIN_EMAIL.toLowerCase().trim();
+}
+
 export function formatGoogleAuthError(error: any): string {
   const code = error?.code || '';
   const hostname = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
@@ -95,6 +107,31 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     };
 
+    const enforceAdminOnly = async (candidate: User | null) => {
+      if (!isMounted) return;
+      if (!candidate) {
+        setUser(null);
+        setIsAdmin(false);
+        return;
+      }
+
+      if (isAuthorizedAdminUser(candidate)) {
+        setUser(candidate);
+        setIsAdmin(true);
+        setAuthError('');
+      } else {
+        const message = unauthorizedAccountMessage(candidate);
+        setUser(null);
+        setIsAdmin(false);
+        setAuthError(message);
+        try {
+          await signOut(auth);
+        } catch (err) {
+          console.error('Error signing out unauthorized account:', err);
+        }
+      }
+    };
+
     // Ensure local persistence so login survives refreshes
     setPersistence(auth, browserLocalPersistence).catch((err) => {
       console.warn('Could not set auth persistence:', err);
@@ -102,12 +139,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     // Complete redirect-based Google Sign-In if returning from Google OAuth
     getRedirectResult(auth)
-      .then((result) => {
+      .then(async (result) => {
         if (!isMounted) return;
         if (result?.user) {
-          setUser(result.user);
-          setIsAdmin(isAuthorizedAdminUser(result.user));
-          setAuthError('');
+          await enforceAdminOnly(result.user);
         }
       })
       .catch((error) => {
@@ -123,10 +158,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         finalizeLoading();
       });
 
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       if (!isMounted) return;
-      setUser(currentUser);
-      setIsAdmin(isAuthorizedAdminUser(currentUser));
+      await enforceAdminOnly(currentUser);
       authStateReady = true;
       finalizeLoading();
     });
@@ -141,9 +175,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const handleSignInWithEmail = async (email: string, password: string) => {
     setAuthError('');
+    if (!isAuthorizedAdminEmail(email)) {
+      throw new Error(`Access denied. Only ${AUTHORIZED_ADMIN_EMAIL} is authorized to access the Admin Panel.`);
+    }
     try {
       await setPersistence(auth, browserLocalPersistence);
-      await signInWithEmailAndPassword(auth, email.trim(), password);
+      const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
+      if (!isAuthorizedAdminUser(cred.user)) {
+        const message = unauthorizedAccountMessage(cred.user);
+        await signOut(auth);
+        throw new Error(message);
+      }
     } catch (error) {
       console.error('Error signing in with email & password:', error);
       throw error;
@@ -152,9 +194,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const handleSignUpWithEmail = async (email: string, password: string) => {
     setAuthError('');
+    if (!isAuthorizedAdminEmail(email)) {
+      throw new Error(`Access denied. Only ${AUTHORIZED_ADMIN_EMAIL} is authorized to access the Admin Panel.`);
+    }
     try {
       await setPersistence(auth, browserLocalPersistence);
-      await createUserWithEmailAndPassword(auth, email.trim(), password);
+      const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+      if (!isAuthorizedAdminUser(cred.user)) {
+        const message = unauthorizedAccountMessage(cred.user);
+        await signOut(auth);
+        throw new Error(message);
+      }
     } catch (error) {
       console.error('Error creating admin account with email & password:', error);
       throw error;
@@ -162,6 +212,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const handleResetPassword = async (email: string) => {
+    if (!isAuthorizedAdminEmail(email)) {
+      throw new Error(`Access denied. Only ${AUTHORIZED_ADMIN_EMAIL} is authorized to access the Admin Panel.`);
+    }
     try {
       await sendPasswordResetEmail(auth, email.trim());
     } catch (error) {
@@ -183,7 +236,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     googleProvider.setCustomParameters({ prompt: 'select_account' });
 
     try {
-      await signInWithPopup(auth, googleProvider);
+      const result = await signInWithPopup(auth, googleProvider);
+      if (!isAuthorizedAdminUser(result.user)) {
+        const message = unauthorizedAccountMessage(result.user);
+        setUser(null);
+        setIsAdmin(false);
+        setAuthError(message);
+        await signOut(auth);
+      }
       return 'popup';
     } catch (error: any) {
       const code = error?.code || '';

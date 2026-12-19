@@ -15,10 +15,22 @@ export const FeaturedTrips: React.FC<FeaturedTripsProps> = ({
   onExploreAll,
   onQuickInquire
 }) => {
-  const { featuredTrips, publishedTrips } = useTravel();
+  const { featuredTrips, publishedTrips, settings } = useTravel();
 
-  // Use featured trips or fallback to published trips
-  const displayTrips = featuredTrips.length > 0 ? featuredTrips : publishedTrips.slice(0, 3);
+  // Use admin-selected suggested trips when configured, otherwise fallback to featured or published trips
+  const selectedSuggestedTrips =
+    Array.isArray(settings.suggestedTripIds) && settings.suggestedTripIds.length > 0
+      ? settings.suggestedTripIds
+          .map((id) => publishedTrips.find((t) => t.id === id))
+          .filter((t): t is Trip => Boolean(t))
+      : [];
+
+  const displayTrips =
+    selectedSuggestedTrips.length > 0
+      ? selectedSuggestedTrips
+      : featuredTrips.length > 0
+        ? featuredTrips
+        : publishedTrips.slice(0, 3);
 
   if (displayTrips.length === 0) return null;
 
@@ -30,13 +42,14 @@ export const FeaturedTrips: React.FC<FeaturedTripsProps> = ({
           <div>
             <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-amber-400 mb-2">
               <Sparkles className="w-4 h-4" />
-              <span>Handpicked & Curated</span>
+              <span>{settings.suggestionsEyebrow || 'Handpicked & Curated'}</span>
             </div>
             <h2 className="font-serif text-3xl sm:text-4xl font-bold text-white tracking-tight">
-              Featured Expeditions
+              {settings.suggestionsTitle || 'Featured Expeditions'}
             </h2>
             <p className="text-stone-400 text-sm sm:text-base mt-2 max-w-xl">
-              Road trips, high-altitude passes, and pristine rainforest trails crafted by seasoned travel captains.
+              {settings.suggestionsDescription ||
+                'Road trips, high-altitude passes, and pristine rainforest trails crafted by seasoned travel captains.'}
             </p>
           </div>
 

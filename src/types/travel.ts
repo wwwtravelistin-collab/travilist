@@ -57,6 +57,13 @@ export interface Trip {
   faqs?: TripFAQ[];
   isDraft: boolean;
   isFeatured: boolean;
+  seoTitle?: string;
+  metaDescription?: string;
+  primaryKeyword?: string;
+  secondaryKeywords?: string[];
+  h1Heading?: string;
+  imageAlt?: string;
+  noIndex?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -69,6 +76,12 @@ export interface Destination {
   coverImage: string;
   stateOrCountry: string;
   highlights: string[];
+  seoTitle?: string;
+  metaDescription?: string;
+  primaryKeyword?: string;
+  secondaryKeywords?: string[];
+  imageAlt?: string;
+  noIndex?: boolean;
   createdAt: string;
 }
 
@@ -125,6 +138,18 @@ export interface SiteSettings {
   heroSubheadline: string;
   defaultCurrency: string; // "₹"
   footerText: string;
+  announcementText?: string;
+  announcementCtaText?: string;
+  announcementTripSlug?: string;
+  suggestionsEyebrow?: string;
+  suggestionsTitle?: string;
+  suggestionsDescription?: string;
+  suggestedTripIds?: string[];
+  canonicalBaseUrl?: string;
+  seoTitle?: string;
+  seoDescription?: string;
+  seoKeywords?: string;
+  defaultNoIndex?: boolean;
   updatedAt?: string;
 }
 

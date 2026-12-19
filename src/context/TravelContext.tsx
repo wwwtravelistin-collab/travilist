@@ -28,6 +28,7 @@ import {
   INITIAL_DESTINATIONS,
   INITIAL_TRIPS
 } from '../lib/sampleData';
+import { generateTripSeo, generateDestinationSeo, slugifySeo } from '../lib/seo';
 
 interface TravelContextType {
   trips: Trip[];
@@ -246,10 +247,17 @@ export const TravelProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const saveTrip = async (tripData: Partial<Trip>): Promise<string> => {
     const id = tripData.id || `trip-${Date.now()}`;
     const now = new Date().toISOString();
+    const seoBaseInput: Partial<Trip> = {
+      ...tripData,
+      title: tripData.title || 'Untitled Trip',
+      slug: slugifySeo(tripData.slug || tripData.title || `trip-${Date.now()}`)
+    };
+    const autoSeo = generateTripSeo(seoBaseInput, settings.brandName);
+
     const finalData: Trip = {
       id,
-      title: tripData.title || 'Untitled Trip',
-      slug: tripData.slug || `trip-${Date.now()}`,
+      title: seoBaseInput.title || 'Untitled Trip',
+      slug: autoSeo.slug || `trip-${Date.now()}`,
       destination: tripData.destination || '',
       destinationId: tripData.destinationId || '',
       category: tripData.category || 'Road Trips & Overlanding',
@@ -282,6 +290,16 @@ export const TravelProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       faqs: tripData.faqs || [],
       isDraft: tripData.isDraft !== undefined ? tripData.isDraft : false,
       isFeatured: tripData.isFeatured !== undefined ? tripData.isFeatured : false,
+      seoTitle: (tripData.seoTitle || '').trim() || autoSeo.seoTitle,
+      metaDescription: (tripData.metaDescription || '').trim() || autoSeo.metaDescription,
+      primaryKeyword: (tripData.primaryKeyword || '').trim() || autoSeo.primaryKeyword,
+      secondaryKeywords:
+        Array.isArray(tripData.secondaryKeywords) && tripData.secondaryKeywords.length > 0
+          ? tripData.secondaryKeywords
+          : autoSeo.secondaryKeywords,
+      h1Heading: (tripData.h1Heading || '').trim() || autoSeo.h1Heading,
+      imageAlt: (tripData.imageAlt || '').trim() || autoSeo.imageAlt,
+      noIndex: Boolean(tripData.noIndex),
       createdAt: tripData.createdAt || now,
       updatedAt: now
     };
@@ -352,14 +370,24 @@ export const TravelProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const saveDestination = async (destData: Partial<Destination>): Promise<string> => {
     const id = destData.id || `dest-${Date.now()}`;
     const now = new Date().toISOString();
+    const autoDestSeo = generateDestinationSeo(destData, settings.brandName);
     const finalData: Destination = {
       id,
       name: destData.name || 'New Destination',
-      slug: destData.slug || `dest-${Date.now()}`,
+      slug: slugifySeo(destData.slug || destData.name || `dest-${Date.now()}`),
       description: destData.description || '',
       coverImage: destData.coverImage || 'https://images.unsplash.com/photo-1598890777032-bde835ba27c2?auto=format&fit=crop&w=800&q=80',
       stateOrCountry: destData.stateOrCountry || 'India',
       highlights: destData.highlights || [],
+      seoTitle: (destData.seoTitle || '').trim() || autoDestSeo.seoTitle,
+      metaDescription: (destData.metaDescription || '').trim() || autoDestSeo.metaDescription,
+      primaryKeyword: (destData.primaryKeyword || '').trim() || autoDestSeo.primaryKeyword,
+      secondaryKeywords:
+        Array.isArray(destData.secondaryKeywords) && destData.secondaryKeywords.length > 0
+          ? destData.secondaryKeywords
+          : autoDestSeo.secondaryKeywords,
+      imageAlt: (destData.imageAlt || '').trim() || autoDestSeo.imageAlt,
+      noIndex: Boolean(destData.noIndex),
       createdAt: destData.createdAt || now
     };
 
