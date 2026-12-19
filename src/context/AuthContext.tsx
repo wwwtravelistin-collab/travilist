@@ -3,22 +3,30 @@ import {
   User,
   onAuthStateChanged,
   signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
+  browserLocalPersistence,
+  setPersistence,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   sendPasswordResetEmail,
   signOut
 } from 'firebase/auth';
-import { doc, getDoc } from 'firebase/firestore';
-import { auth, db, googleProvider } from '../lib/firebase';
+import { auth, googleProvider } from '../lib/firebase';
+
+export const AUTHORIZED_ADMIN_EMAIL = 'www.travelist.in@gmail.com';
 
 interface AuthContextType {
   user: User | null;
   loading: boolean;
   isAdmin: boolean;
+  authError: string;
+  clearAuthError: () => void;
   signInWithEmail: (email: string, password: string) => Promise<void>;
   signUpWithEmail: (email: string, password: string) => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
-  signInWithGoogle: () => Promise<void>;
+  signInWithGoogle: () => Promise<'popup' | 'redirect'>;
+  signInWithGoogleRedirect: () => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -26,52 +34,115 @@ const AuthContext = createContext<AuthContextType>({
   user: null,
   loading: true,
   isAdmin: false,
+  authError: '',
+  clearAuthError: () => {},
   signInWithEmail: async () => {},
   signUpWithEmail: async () => {},
   resetPassword: async () => {},
-  signInWithGoogle: async () => {},
+  signInWithGoogle: async () => 'popup',
+  signInWithGoogleRedirect: async () => {},
   logout: async () => {}
 });
 
-// Primary authorized administrator email
-const BOOTSTRAP_ADMIN_EMAIL = 'sarvarekka61@gmail.com';
+function isAuthorizedAdminUser(currentUser: User | null): boolean {
+  if (!currentUser) return false;
+  const currentEmail = currentUser.email?.toLowerCase().trim() || '';
+  return (
+    currentEmail === AUTHORIZED_ADMIN_EMAIL.toLowerCase().trim() &&
+    currentUser.emailVerified === true
+  );
+}
+
+export function formatGoogleAuthError(error: any): string {
+  const code = error?.code || '';
+  const hostname = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+
+  switch (code) {
+    case 'auth/unauthorized-domain':
+      return `Google Sign-In is not yet authorized for "${hostname}". Add "${hostname}" in Firebase Console → Authentication → Settings → Authorized domains.`;
+    case 'auth/operation-not-allowed':
+      return 'Google Sign-In provider is not enabled in Firebase Console → Authentication → Sign-in method.';
+    case 'auth/popup-blocked':
+      return 'Your browser blocked the Google Sign-In popup. Redirecting to Google Sign-In instead...';
+    case 'auth/popup-closed-by-user':
+    case 'auth/cancelled-popup-request':
+      return '';
+    case 'auth/network-request-failed':
+      return 'Network error during Google Sign-In. Please check your connection and try again.';
+    case 'auth/account-exists-with-different-credential':
+      return 'An account already exists with this email using a different sign-in method. Please sign in with email and password or link the Google account in Firebase Console.';
+    case 'auth/web-storage-unsupported':
+      return 'Browser storage is blocked or unsupported. Please enable cookies/storage and try again.';
+    default:
+      return error?.message || 'Google sign-in was interrupted or failed. Please try again.';
+  }
+}
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [authError, setAuthError] = useState('');
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-      setUser(currentUser);
-      if (currentUser) {
-        // 1. Check if email matches bootstrap super admin
-        const currentEmail = currentUser.email?.toLowerCase().trim() || '';
-        const isSuperAdmin = currentEmail === BOOTSTRAP_ADMIN_EMAIL.toLowerCase().trim();
+    let isMounted = true;
+    let authStateReady = false;
+    let redirectReady = false;
 
-        if (isSuperAdmin) {
-          setIsAdmin(true);
-        } else {
-          // 2. Check admins collection in Firestore for assigned role
-          try {
-            const adminDoc = await getDoc(doc(db, 'admins', currentUser.uid));
-            setIsAdmin(adminDoc.exists());
-          } catch (err) {
-            console.warn('Error checking admin permissions in Firestore:', err);
-            setIsAdmin(false);
-          }
-        }
-      } else {
-        setIsAdmin(false);
+    const finalizeLoading = () => {
+      if (isMounted && authStateReady && redirectReady) {
+        setLoading(false);
       }
-      setLoading(false);
+    };
+
+    // Ensure local persistence so login survives refreshes
+    setPersistence(auth, browserLocalPersistence).catch((err) => {
+      console.warn('Could not set auth persistence:', err);
     });
 
-    return () => unsubscribe();
+    // Complete redirect-based Google Sign-In if returning from Google OAuth
+    getRedirectResult(auth)
+      .then((result) => {
+        if (!isMounted) return;
+        if (result?.user) {
+          setUser(result.user);
+          setIsAdmin(isAuthorizedAdminUser(result.user));
+          setAuthError('');
+        }
+      })
+      .catch((error) => {
+        if (!isMounted) return;
+        console.error('Error completing Google redirect sign-in:', error);
+        const message = formatGoogleAuthError(error);
+        if (message) {
+          setAuthError(message);
+        }
+      })
+      .finally(() => {
+        redirectReady = true;
+        finalizeLoading();
+      });
+
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      if (!isMounted) return;
+      setUser(currentUser);
+      setIsAdmin(isAuthorizedAdminUser(currentUser));
+      authStateReady = true;
+      finalizeLoading();
+    });
+
+    return () => {
+      isMounted = false;
+      unsubscribe();
+    };
   }, []);
 
+  const clearAuthError = () => setAuthError('');
+
   const handleSignInWithEmail = async (email: string, password: string) => {
+    setAuthError('');
     try {
+      await setPersistence(auth, browserLocalPersistence);
       await signInWithEmailAndPassword(auth, email.trim(), password);
     } catch (error) {
       console.error('Error signing in with email & password:', error);
@@ -80,7 +151,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const handleSignUpWithEmail = async (email: string, password: string) => {
+    setAuthError('');
     try {
+      await setPersistence(auth, browserLocalPersistence);
       await createUserWithEmailAndPassword(auth, email.trim(), password);
     } catch (error) {
       console.error('Error creating admin account with email & password:', error);
@@ -97,18 +170,43 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const handleSignInWithGoogle = async () => {
+  const handleSignInWithGoogleRedirect = async () => {
+    setAuthError('');
+    await setPersistence(auth, browserLocalPersistence);
+    googleProvider.setCustomParameters({ prompt: 'select_account' });
+    await signInWithRedirect(auth, googleProvider);
+  };
+
+  const handleSignInWithGoogle = async (): Promise<'popup' | 'redirect'> => {
+    setAuthError('');
+    await setPersistence(auth, browserLocalPersistence);
+    googleProvider.setCustomParameters({ prompt: 'select_account' });
+
     try {
       await signInWithPopup(auth, googleProvider);
-    } catch (error) {
+      return 'popup';
+    } catch (error: any) {
+      const code = error?.code || '';
+      // Automatically fall back to redirect when popup is blocked or unsupported
+      if (
+        code === 'auth/popup-blocked' ||
+        code === 'auth/operation-not-supported-in-this-environment'
+      ) {
+        console.warn(`Popup sign-in unavailable (${code}); falling back to redirect sign-in.`);
+        await signInWithRedirect(auth, googleProvider);
+        return 'redirect';
+      }
       console.error('Error signing in with Google:', error);
       throw error;
     }
   };
 
   const handleLogout = async () => {
+    setAuthError('');
     try {
       await signOut(auth);
+      setUser(null);
+      setIsAdmin(false);
     } catch (error) {
       console.error('Error signing out:', error);
       throw error;
@@ -121,10 +219,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         user,
         loading,
         isAdmin,
+        authError,
+        clearAuthError,
         signInWithEmail: handleSignInWithEmail,
         signUpWithEmail: handleSignUpWithEmail,
         resetPassword: handleResetPassword,
         signInWithGoogle: handleSignInWithGoogle,
+        signInWithGoogleRedirect: handleSignInWithGoogleRedirect,
         logout: handleLogout
       }}
     >

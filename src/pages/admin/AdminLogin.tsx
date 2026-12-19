@@ -11,7 +11,7 @@ import {
   KeyRound,
   LogIn
 } from 'lucide-react';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth, AUTHORIZED_ADMIN_EMAIL, formatGoogleAuthError } from '../../context/AuthContext';
 import { useTravel } from '../../context/TravelContext';
 import { Logo } from '../../components/common/Logo';
 
@@ -23,10 +23,13 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onBackToHome }) => {
   const {
     user,
     isAdmin,
+    authError,
+    clearAuthError,
     signInWithEmail,
     signUpWithEmail,
     resetPassword,
     signInWithGoogle,
+    signInWithGoogleRedirect,
     logout
   } = useAuth();
   const { settings } = useTravel();
@@ -38,6 +41,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onBackToHome }) => {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+  const [showRedirectFallback, setShowRedirectFallback] = useState(false);
 
   // Mode: 'login' | 'forgot' | 'first-time'
   const [mode, setMode] = useState<'login' | 'forgot' | 'first-time'>('login');
@@ -132,15 +136,41 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onBackToHome }) => {
   const handleGoogleLogin = async () => {
     setErrorMsg('');
     setSuccessMsg('');
+    clearAuthError();
+    setShowRedirectFallback(false);
     setLoading(true);
     try {
-      await signInWithGoogle();
+      const method = await signInWithGoogle();
+      if (method === 'redirect') {
+        setSuccessMsg('Redirecting to Google Sign-In...');
+        return;
+      }
+      setLoading(false);
     } catch (err: any) {
       console.error('Google login error:', err);
-      if (err.code !== 'auth/popup-closed-by-user') {
-        setErrorMsg(err.message || 'Google sign-in was interrupted or failed. Please try again.');
+      const formatted = formatGoogleAuthError(err);
+      if (formatted) {
+        setErrorMsg(formatted);
+        const code = err?.code || '';
+        if (code !== 'auth/unauthorized-domain' && code !== 'auth/operation-not-allowed') {
+          setShowRedirectFallback(true);
+        }
       }
-    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGoogleRedirectLogin = async () => {
+    setErrorMsg('');
+    setSuccessMsg('Redirecting to Google Sign-In...');
+    clearAuthError();
+    setLoading(true);
+    try {
+      await signInWithGoogleRedirect();
+    } catch (err: any) {
+      console.error('Google redirect login error:', err);
+      setSuccessMsg('');
+      setErrorMsg(formatGoogleAuthError(err));
       setLoading(false);
     }
   };
@@ -216,10 +246,10 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onBackToHome }) => {
               </div>
 
               {/* Feedback Alerts */}
-              {errorMsg && (
+              {(errorMsg || authError) && (
                 <div className="flex items-start gap-2.5 p-3.5 bg-rose-950/60 border border-rose-800/80 rounded-xl text-rose-300 text-xs animate-shake">
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                  <span>{errorMsg}</span>
+                  <span>{errorMsg || authError}</span>
                 </div>
               )}
 
@@ -243,7 +273,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onBackToHome }) => {
                         type="email"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        placeholder="admin@thetravelist.in"
+                        placeholder={AUTHORIZED_ADMIN_EMAIL}
                         required
                         autoComplete="email"
                         className="w-full bg-stone-950 border border-stone-800 rounded-xl pl-10 pr-4 py-3 text-sm text-stone-100 placeholder-stone-600 focus:outline-none focus:border-amber-500 transition-colors"
@@ -346,7 +376,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onBackToHome }) => {
                         type="email"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        placeholder="sarvarekka61@gmail.com"
+                        placeholder={AUTHORIZED_ADMIN_EMAIL}
                         required
                         className="w-full bg-stone-950 border border-stone-800 rounded-xl pl-10 pr-4 py-3 text-sm text-stone-100 placeholder-stone-600 focus:outline-none focus:border-amber-500 transition-colors"
                       />
@@ -397,7 +427,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onBackToHome }) => {
                         type="email"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        placeholder="sarvarekka61@gmail.com"
+                        placeholder={AUTHORIZED_ADMIN_EMAIL}
                         required
                         className="w-full bg-stone-950 border border-stone-800 rounded-xl pl-10 pr-4 py-3 text-sm text-stone-100 placeholder-stone-600 focus:outline-none focus:border-amber-500 transition-colors"
                       />
@@ -491,6 +521,19 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onBackToHome }) => {
                 </svg>
                 <span>Sign in with Google Admin</span>
               </button>
+
+              {showRedirectFallback && (
+                <div className="text-center">
+                  <button
+                    type="button"
+                    onClick={handleGoogleRedirectLogin}
+                    disabled={loading}
+                    className="text-[11px] text-amber-400 hover:text-amber-300 underline transition-colors disabled:opacity-50"
+                  >
+                    Popup blocked or not opening? Sign in with Google via redirect
+                  </button>
+                </div>
+              )}
             </div>
           )}
 

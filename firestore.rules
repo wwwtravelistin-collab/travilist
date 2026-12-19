@@ -20,10 +20,10 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isSignedIn() && (
-        (request.auth.token.email.lower() == 'sarvarekka61@gmail.com') ||
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
-      );
+      return isSignedIn() &&
+        request.auth.token.email is string &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email.lower() == 'www.travelist.in@gmail.com';
     }
 
     // Default deny all
@@ -61,11 +61,9 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
-    // Admin accounts - Restrict to verified admins
+    // Admin accounts - Restrict to verified admin
     match /admins/{adminId} {
-      allow get: if isSignedIn() && (request.auth.uid == adminId || isAdmin());
-      allow list: if isAdmin();
-      allow write: if isAdmin();
+      allow get, list, write: if isAdmin();
     }
 
     // Customer inquiries - Publicly creatable, admin managed
