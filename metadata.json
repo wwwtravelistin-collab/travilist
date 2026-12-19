@@ -1,0 +1,8 @@
+{
+  "name": "The Travelist",
+  "description": "Premium travel itineraries, upcoming expeditions, and direct WhatsApp bookings curated by The Travelist.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

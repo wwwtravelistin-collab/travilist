@@ -1,0 +1,169 @@
+{
+  "entities": {
+    "Trip": {
+      "title": "Trip",
+      "description": "Travel package itinerary and details",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 150 },
+        "slug": { "type": "string", "maxLength": 150, "pattern": "^[a-z0-9-]+$" },
+        "destination": { "type": "string", "maxLength": 100 },
+        "destinationId": { "type": "string", "maxLength": 100 },
+        "category": { "type": "string", "maxLength": 50 },
+        "shortDescription": { "type": "string", "maxLength": 300 },
+        "description": { "type": "string", "maxLength": 5000 },
+        "coverImage": { "type": "string", "maxLength": 1000 },
+        "gallery": { "type": "array" },
+        "startDate": { "type": "string", "maxLength": 50 },
+        "endDate": { "type": "string", "maxLength": 50 },
+        "departureDates": { "type": "array" },
+        "durationDays": { "type": "number" },
+        "durationNights": { "type": "number" },
+        "departurePoint": { "type": "string", "maxLength": 200 },
+        "routeStops": { "type": "array" },
+        "mapUrl": { "type": "string", "maxLength": 1000 },
+        "itinerary": { "type": "array" },
+        "pricePerPerson": { "type": "number" },
+        "packageOptions": { "type": "array" },
+        "inclusions": { "type": "array" },
+        "exclusions": { "type": "array" },
+        "accommodation": { "type": "string", "maxLength": 1000 },
+        "meals": { "type": "string", "maxLength": 1000 },
+        "thingsToCarry": { "type": "string", "maxLength": 2000 },
+        "difficulty": { "type": "string", "maxLength": 50 },
+        "seatCapacity": { "type": "number" },
+        "availableSeats": { "type": "number" },
+        "bookingStatus": { "type": "string", "maxLength": 50 },
+        "cancellationPolicy": { "type": "string", "maxLength": 2000 },
+        "faqs": { "type": "array" },
+        "isDraft": { "type": "boolean" },
+        "isFeatured": { "type": "boolean" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["title", "slug", "destination", "category", "pricePerPerson", "isDraft"]
+    },
+    "Destination": {
+      "title": "Destination",
+      "description": "Geographical destination profile",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 100 },
+        "slug": { "type": "string", "maxLength": 100, "pattern": "^[a-z0-9-]+$" },
+        "description": { "type": "string", "maxLength": 1000 },
+        "coverImage": { "type": "string", "maxLength": 1000 },
+        "stateOrCountry": { "type": "string", "maxLength": 100 },
+        "highlights": { "type": "array" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["name", "slug", "coverImage"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Trip category classification",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 50 },
+        "slug": { "type": "string", "maxLength": 50, "pattern": "^[a-z0-9-]+$" },
+        "description": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["name", "slug"]
+    },
+    "Banner": {
+      "title": "Banner",
+      "description": "Homepage hero & promotional banners",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 200 },
+        "subtitle": { "type": "string", "maxLength": 500 },
+        "imageUrl": { "type": "string", "maxLength": 1000 },
+        "ctaText": { "type": "string", "maxLength": 50 },
+        "ctaLink": { "type": "string", "maxLength": 500 },
+        "isActive": { "type": "boolean" },
+        "order": { "type": "number" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["title", "imageUrl", "isActive"]
+    },
+    "Inquiry": {
+      "title": "Inquiry",
+      "description": "Customer trip booking request and general inquiry",
+      "type": "object",
+      "properties": {
+        "customerName": { "type": "string", "maxLength": 100 },
+        "phone": { "type": "string", "maxLength": 25 },
+        "email": { "type": "string", "maxLength": 120 },
+        "tripId": { "type": "string", "maxLength": 100 },
+        "tripTitle": { "type": "string", "maxLength": 150 },
+        "preferredDepartureDate": { "type": "string", "maxLength": 50 },
+        "travelersCount": { "type": "number" },
+        "message": { "type": "string", "maxLength": 2000 },
+        "status": { "type": "string", "maxLength": 50 },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["customerName", "phone", "status"]
+    },
+    "SiteSetting": {
+      "title": "SiteSetting",
+      "description": "Global website configuration and brand details",
+      "type": "object",
+      "properties": {
+        "brandName": { "type": "string", "maxLength": 100 },
+        "logoUrl": { "type": "string", "maxLength": 1000 },
+        "whatsappNumber": { "type": "string", "maxLength": 30 },
+        "contactPhone": { "type": "string", "maxLength": 30 },
+        "contactEmail": { "type": "string", "maxLength": 120 },
+        "address": { "type": "string", "maxLength": 500 },
+        "instagramUrl": { "type": "string", "maxLength": 500 },
+        "heroHeadline": { "type": "string", "maxLength": 200 },
+        "heroSubheadline": { "type": "string", "maxLength": 500 },
+        "defaultCurrency": { "type": "string", "maxLength": 10 },
+        "footerText": { "type": "string", "maxLength": 1000 },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["brandName", "whatsappNumber"]
+    },
+    "Admin": {
+      "title": "Admin",
+      "description": "Authorized administrator account",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "maxLength": 50 },
+        "addedAt": { "type": "string" }
+      },
+      "required": ["email", "role"]
+    }
+  },
+  "firestore": {
+    "/trips/{tripId}": {
+      "schema": "Trip",
+      "description": "Curated travel packages and itineraries"
+    },
+    "/destinations/{destinationId}": {
+      "schema": "Destination",
+      "description": "Destination guides and cards"
+    },
+    "/categories/{categoryId}": {
+      "schema": "Category",
+      "description": "Trip styles and categories"
+    },
+    "/banners/{bannerId}": {
+      "schema": "Banner",
+      "description": "Hero banners for homepage carousel"
+    },
+    "/inquiries/{inquiryId}": {
+      "schema": "Inquiry",
+      "description": "Customer inquiry and booking leads"
+    },
+    "/siteSettings/{settingId}": {
+      "schema": "SiteSetting",
+      "description": "Website global configuration"
+    },
+    "/admins/{adminId}": {
+      "schema": "Admin",
+      "description": "Registered administrator accounts"
+    }
+  }
+}
